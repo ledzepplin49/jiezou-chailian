@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>节奏拆练谱面播放器</title>
+    <style>
+      :root {
+        --bg: #0d0d0e;
+        --panel: #141414;
+        --score: #403333;
+        --score-dark: #101010;
+        --line: rgba(255, 255, 255, 0.44);
+        --line-soft: rgba(255, 255, 255, 0.18);
+        --text: #f5f5f5;
+        --muted: #9b9b9f;
+        --accent: #df7380;
+        --accent-soft: rgba(223, 115, 128, 0.18);
+        --button: #2b2b2d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: flex;
+        justify-content: center;
+        background: #e9ecef;
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+        letter-spacing: 0;
+      }
+
+      button {
+        border: 0;
+        color: inherit;
+        font: inherit;
+        background: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .phone {
+        width: min(100%, 430px);
+        min-height: 100svh;
+        background: var(--bg);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      }
+
+      .phone.landscape {
+        width: min(100%, 860px);
+      }
+
+      .status {
+        padding: calc(10px + env(safe-area-inset-top)) 22px 4px;
+        display: flex;
+        justify-content: space-between;
+        color: #f8f8f8;
+        font-size: 18px;
+        line-height: 24px;
+        font-weight: 700;
+      }
+
+      .topbar {
+        padding: 8px 20px 12px;
+        display: grid;
+        grid-template-columns: 46px 1fr 46px;
+        align-items: center;
+      }
+
+      .back {
+        font-size: 42px;
+        line-height: 42px;
+        font-weight: 200;
+      }
+
+      .song {
+        text-align: center;
+      }
+
+      .song-title {
+        font-size: 24px;
+        line-height: 32px;
+        font-weight: 650;
+      }
+
+      .artist {
+        color: var(--muted);
+        font-size: 17px;
+        line-height: 24px;
+        letter-spacing: 1px;
+      }
+
+      .more {
+        font-size: 30px;
+        line-height: 30px;
+        color: #f3f3f3;
+      }
+
+      .params {
+        padding: 10px 22px 12px;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      .setting-chip {
+        min-height: 48px;
+        padding: 7px 8px;
+        border-radius: 8px;
+        background: var(--button);
+        text-align: left;
+      }
+
+      .setting-chip.primary-setting {
+        background: var(--accent-soft);
+        border: 1px solid rgba(223, 115, 128, 0.45);
+      }
+
+      .setting-value {
+        color: #f8f8f8;
+        font-size: 15px;
+        line-height: 18px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .setting-chip.primary-setting .setting-value {
+        color: var(--accent);
+      }
+
+      .setting-label {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 15px;
+        white-space: nowrap;
+      }
+
+      .score-viewport {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--score-dark);
+      }
+
+      .score-scroll {
+        height: 100%;
+        overflow-y: auto;
+      }
+
+      .score-row {
+        position: relative;
+        min-height: 100%;
+        padding: 16px 0 18px;
+        background: var(--score);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .drill-highlight {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 54px;
+        background: rgba(223, 115, 128, 0.18);
+        border-right: 2px solid var(--accent);
+      }
+
+      .drill-tag {
+        position: absolute;
+        left: 22px;
+        top: 10px;
+        color: var(--accent);
+        font-size: 14px;
+        line-height: 18px;
+        font-weight: 750;
+      }
+
+      .tab {
+        position: relative;
+      }
+
+      .rhythm-module {
+        flex: 1;
+        min-height: 356px;
+        margin: 34px 16px 0 64px;
+        padding: 12px 12px 14px;
+        border-radius: 8px;
+        background: rgba(12, 12, 13, 0.34);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .module-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: flex-start;
+      }
+
+      .module-title {
+        color: #ffffff;
+        font-size: 16px;
+        line-height: 20px;
+        font-weight: 800;
+      }
+
+      .module-subtitle {
+        margin-top: 2px;
+        color: rgba(255, 255, 255, 0.62);
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      .module-pill {
+        flex: 0 0 auto;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: rgba(223, 115, 128, 0.14);
+        color: var(--accent);
+        border: 1px solid rgba(223, 115, 128, 0.45);
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 800;
+      }
+
+      .beat-ruler {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        color: rgba(255, 255, 255, 0.62);
+        font-size: 12px;
+        line-height: 16px;
+        text-align: center;
+      }
+
+      .beat-ruler span:nth-child(odd) {
+        color: rgba(255, 255, 255, 0.9);
+        font-weight: 800;
+      }
+
+      .staff-stage {
+        position: relative;
+        height: 170px;
+        margin-top: 6px;
+        border-left: 1px solid rgba(255, 255, 255, 0.7);
+        border-right: 1px solid rgba(255, 255, 255, 0.7);
+        background:
+          repeating-linear-gradient(
+            90deg,
+            transparent 0,
+            transparent calc(12.5% - 1px),
+            rgba(255, 255, 255, 0.11) calc(12.5% - 1px),
+            rgba(255, 255, 255, 0.11) 12.5%
+          );
+        overflow: hidden;
+      }
+
+      .staff-line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: var(--line);
+      }
+
+      .l1 { top: 24px; }
+      .l2 { top: 46px; }
+      .l3 { top: 68px; }
+      .l4 { top: 90px; }
+      .l5 { top: 112px; }
+      .l6 { top: 134px; }
+
+      .measure-number {
+        position: absolute;
+        left: 6px;
+        top: 16px;
+        color: rgba(255, 255, 255, 0.6);
+        font-size: 14px;
+        line-height: 18px;
+      }
+
+      .practice-window {
+        position: absolute;
+        left: 26%;
+        width: 30%;
+        top: 0;
+        bottom: 0;
+        background: rgba(36, 108, 202, 0.18);
+        border-left: 1px solid rgba(97, 158, 255, 0.72);
+        border-right: 1px solid rgba(97, 158, 255, 0.72);
+      }
+
+      .practice-window span {
+        position: absolute;
+        left: 8px;
+        top: 8px;
+        color: rgba(176, 210, 255, 0.96);
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 800;
+      }
+
+      .entry-focus {
+        position: absolute;
+        left: 39.5%;
+        top: 4px;
+        transform: translateX(-50%);
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #111;
+        font-size: 11px;
+        line-height: 15px;
+        font-weight: 900;
+        z-index: 3;
+      }
+
+      .playhead {
+        position: absolute;
+        left: 7%;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--accent);
+        box-shadow: 0 0 0 1px rgba(223, 115, 128, 0.24);
+        z-index: 2;
+      }
+
+      .phone.is-playing .playhead {
+        animation: sweepMeasure 2.8s linear infinite;
+      }
+
+      @keyframes sweepMeasure {
+        from { left: 7%; }
+        to { left: 88%; }
+      }
+
+      .note {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        min-width: 22px;
+        height: 22px;
+        transform: translate(-50%, -50%);
+        border-radius: 6px;
+        text-align: center;
+        color: #f8f8f8;
+        font-size: 18px;
+        line-height: 22px;
+        font-weight: 750;
+        z-index: 4;
+      }
+
+      .note.mute {
+        color: var(--accent);
+      }
+
+      .note.rest {
+        background: rgba(255, 255, 255, 0.1);
+        color: rgba(255, 255, 255, 0.72);
+        font-size: 13px;
+      }
+
+      .note.target {
+        background: #ffffff;
+        color: #111;
+        box-shadow: 0 0 0 2px rgba(223, 115, 128, 0.84);
+      }
+
+      .stem {
+        position: absolute;
+        left: var(--x);
+        top: var(--stem-top);
+        width: 2px;
+        height: var(--stem-height);
+        background: rgba(255, 255, 255, 0.92);
+        z-index: 2;
+      }
+
+      .beam {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        width: var(--w);
+        height: 3px;
+        background: rgba(255, 255, 255, 0.92);
+        z-index: 2;
+      }
+
+      .tie-mark {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        width: var(--w);
+        height: 18px;
+        border-top: 1px solid rgba(255, 255, 255, 0.75);
+        border-radius: 50% 50% 0 0;
+        z-index: 1;
+      }
+
+      .error-pin {
+        position: absolute;
+        left: var(--x);
+        bottom: 8px;
+        transform: translateX(-50%);
+        padding: 2px 6px;
+        border-radius: 999px;
+        color: #111;
+        background: #f8d57a;
+        font-size: 11px;
+        line-height: 15px;
+        font-weight: 900;
+        z-index: 5;
+      }
+
+      .phrase-row {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 4px;
+      }
+
+      .phrase-cell {
+        min-height: 44px;
+        padding: 4px 2px;
+        border-radius: 7px;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.06);
+      }
+
+      .phrase-cell.current {
+        background: rgba(223, 115, 128, 0.16);
+        color: var(--accent);
+      }
+
+      .phrase-note {
+        font-size: 18px;
+        line-height: 20px;
+        font-weight: 800;
+      }
+
+      .phrase-label {
+        margin-top: 2px;
+        color: rgba(255, 255, 255, 0.88);
+        font-size: 12px;
+        line-height: 14px;
+      }
+
+      .drill-details {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .drill-detail {
+        min-height: 46px;
+        padding: 7px 8px;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.22);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .drill-detail strong {
+        display: block;
+        color: rgba(255, 255, 255, 0.68);
+        font-size: 11px;
+        line-height: 14px;
+      }
+
+      .drill-detail span {
+        display: block;
+        margin-top: 2px;
+        color: #fff;
+        font-size: 13px;
+        line-height: 17px;
+        font-weight: 750;
+      }
+
+      .bottom {
+        padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: 1fr 1.25fr 1fr 1fr;
+        gap: 8px;
+        align-items: center;
+        background: var(--bg);
+      }
+
+      .practice-action {
+        min-height: 48px;
+        border-radius: 8px;
+        background: #1e1e20;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #f5f5f5;
+        font-size: 14px;
+        line-height: 18px;
+        font-weight: 750;
+      }
+
+      .practice-action.primary {
+        background: var(--accent);
+        color: #111;
+        border-color: transparent;
+        box-shadow: 0 6px 18px rgba(223, 115, 128, 0.25);
+      }
+
+      .floating-drill {
+        margin-top: 10px;
+        min-height: 36px;
+        padding: 7px 10px;
+        border-radius: 8px;
+        background: rgba(12, 12, 12, 0.76);
+        border: 1px solid rgba(223, 115, 128, 0.55);
+        color: #fff;
+        font-size: 13px;
+        line-height: 18px;
+      }
+
+      .floating-drill strong {
+        color: var(--accent);
+      }
+
+      @media (min-width: 680px) {
+        body {
+          align-items: center;
+          padding: 16px;
+        }
+
+        .phone {
+          min-height: min(100svh, 820px);
+          border-radius: 8px;
+        }
+
+        .phone.landscape {
+          height: min(100svh - 32px, 520px);
+        }
+
+        .phone.landscape .topbar {
+          padding-top: 6px;
+          padding-bottom: 4px;
+        }
+
+        .phone.landscape .status {
+          display: none;
+        }
+
+        .phone.landscape .params {
+          padding: 6px 18px 8px;
+        }
+
+        .phone.landscape .score-row {
+          min-height: 260px;
+        }
+
+        .phone.landscape .score-scroll {
+          overflow-y: hidden;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="phone" id="phone">
+      <div class="status">
+        <span>01:28</span>
+        <span>5G&nbsp;&nbsp;51</span>
+      </div>
+
+      <header class="topbar">
+        <button class="back" type="button" aria-label="返回">‹</button>
+        <div class="song">
+          <div class="song-title">示例曲目</div>
+          <div class="artist">Demo Artist</div>
+        </div>
+        <button class="more" type="button" aria-label="更多">⋮</button>
+      </header>
+
+      <section class="params" aria-label="练习参数">
+        <button class="setting-chip primary-setting" type="button" id="drillSetting">
+          <div class="setting-value">休止进拍</div>
+          <div class="setting-label">当前专项</div>
+        </button>
+        <button class="setting-chip" type="button" id="speedSetting">
+          <div class="setting-value" id="speedSettingValue">70%</div>
+          <div class="setting-label">练习速度</div>
+        </button>
+        <button class="setting-chip" type="button" id="rangeSetting">
+          <div class="setting-value" id="rangeSettingValue">半小节</div>
+          <div class="setting-label">练习范围</div>
+        </button>
+        <button class="setting-chip" type="button" id="hintSetting">
+          <div class="setting-value" id="hintSettingValue">强提示</div>
+          <div class="setting-label">提示强度</div>
+        </button>
+      </section>
+
+      <section class="score-viewport" aria-label="六线谱播放器">
+        <div class="score-scroll">
+          <article class="score-row">
+            <div class="drill-highlight"></div>
+            <div class="drill-tag">专项拆练</div>
+            <div class="tab rhythm-module" aria-label="节奏专项六线谱">
+              <div class="module-head">
+                <div>
+                  <div class="module-title">第 6 小节 · 休止后进入</div>
+                  <div class="module-subtitle">原谱节奏保留，系统只放大当前卡点</div>
+                </div>
+                <div class="module-pill">专项生成</div>
+              </div>
+
+              <div class="beat-ruler" aria-hidden="true">
+                <span>1</span><span>&amp;</span><span>2</span><span>&amp;</span>
+                <span>3</span><span>&amp;</span><span>4</span><span>&amp;</span>
+              </div>
+
+              <div class="staff-stage">
+                <div class="practice-window"><span>本轮窗口</span></div>
+                <div class="playhead"></div>
+                <div class="entry-focus">进拍</div>
+                <div class="measure-number">6</div>
+                <div class="staff-line l1"></div><div class="staff-line l2"></div><div class="staff-line l3"></div>
+                <div class="staff-line l4"></div><div class="staff-line l5"></div><div class="staff-line l6"></div>
+
+                <span class="note mute" style="--x: 7%; --y: 46px">×</span>
+                <span class="note mute" style="--x: 16%; --y: 90px">×</span>
+                <span class="note rest" style="--x: 28%; --y: 68px">休</span>
+                <span class="note target" style="--x: 40%; --y: 24px">3</span>
+                <span class="note mute" style="--x: 56%; --y: 90px">×</span>
+                <span class="note mute" style="--x: 70%; --y: 68px">×</span>
+                <span class="note mute" style="--x: 82%; --y: 46px">×</span>
+                <span class="note" style="--x: 88%; --y: 24px">3</span>
+
+                <span class="stem" style="--x: 7%; --stem-top: 48px; --stem-height: 72px"></span>
+                <span class="stem" style="--x: 16%; --stem-top: 92px; --stem-height: 30px"></span>
+                <span class="beam" style="--x: 7%; --y: 120px; --w: 9%"></span>
+                <span class="stem" style="--x: 40%; --stem-top: 26px; --stem-height: 96px"></span>
+                <span class="stem" style="--x: 56%; --stem-top: 92px; --stem-height: 30px"></span>
+                <span class="stem" style="--x: 70%; --stem-top: 70px; --stem-height: 52px"></span>
+                <span class="beam" style="--x: 56%; --y: 122px; --w: 14%"></span>
+                <span class="stem" style="--x: 82%; --stem-top: 48px; --stem-height: 74px"></span>
+                <span class="stem" style="--x: 88%; --stem-top: 26px; --stem-height: 96px"></span>
+                <span class="tie-mark" style="--x: 28%; --y: 12px; --w: 15%"></span>
+                <span class="error-pin" style="--x: 40%">早 96ms</span>
+              </div>
+
+              <div class="phrase-row" aria-label="节奏格">
+                <div class="phrase-cell current"><div class="phrase-note">3</div><div class="phrase-label">点</div></div>
+                <div class="phrase-cell"><div class="phrase-note">5</div><div class="phrase-label">延</div></div>
+                <div class="phrase-cell"><div class="phrase-note">休</div><div class="phrase-label">空拍</div></div>
+                <div class="phrase-cell current"><div class="phrase-note">3</div><div class="phrase-label">进</div></div>
+                <div class="phrase-cell"><div class="phrase-note">5</div><div class="phrase-label">点</div></div>
+                <div class="phrase-cell"><div class="phrase-note">3</div><div class="phrase-label">点</div></div>
+                <div class="phrase-cell"><div class="phrase-note">2</div><div class="phrase-label">点</div></div>
+                <div class="phrase-cell"><div class="phrase-note">3</div><div class="phrase-label">收</div></div>
+              </div>
+
+              <div class="drill-details">
+                <div class="drill-detail">
+                  <strong>本轮目标</strong>
+                  <span>休止后第一个音准时进入</span>
+                </div>
+                <div class="drill-detail">
+                  <strong>下一轮依据</strong>
+                  <span>若仍抢拍，缩短到 2&amp;-3</span>
+                </div>
+              </div>
+
+              <div class="floating-drill" id="drillTip">
+                <strong>休止后进入专项</strong>：先练第 6 小节前半段，暂时屏蔽延音和多余音高变化。
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </section>
+
+      <footer class="bottom">
+        <button class="practice-action" type="button" id="playBtn">播放</button>
+        <button class="practice-action primary" type="button" id="roundBtn">完成本轮</button>
+        <button class="practice-action" type="button" id="verifyBtn">回谱验证</button>
+        <button class="practice-action" type="button">下一小节</button>
+      </footer>
+    </main>
+
+    <script>
+      const phone = document.getElementById("phone");
+      const playBtn = document.getElementById("playBtn");
+      const drillTip = document.getElementById("drillTip");
+      let playing = false;
+      let drillIndex = 0;
+
+      const speedSettingValue = document.getElementById("speedSettingValue");
+      const rangeSettingValue = document.getElementById("rangeSettingValue");
+      const hintSettingValue = document.getElementById("hintSettingValue");
+
+      document.getElementById("speedSetting").addEventListener("click", () => {
+        speedSettingValue.textContent = speedSettingValue.textContent === "70%" ? "50%" : "70%";
+      });
+
+      document.getElementById("rangeSetting").addEventListener("click", () => {
+        rangeSettingValue.textContent = rangeSettingValue.textContent === "半小节" ? "单小节" : "半小节";
+      });
+
+      document.getElementById("hintSetting").addEventListener("click", () => {
+        hintSettingValue.textContent = hintSettingValue.textContent === "强提示" ? "弱提示" : "强提示";
+      });
+
+      function advanceDrill() {
+        const messages = [
+          "<strong>休止后进入专项</strong>：先练第 6 小节前半段，去掉延音和多余音高变化。",
+          "<strong>回谱验证</strong>：专项稳定后，回到第 6 小节原谱速度 70%。",
+          "<strong>下一步</strong>：如果仍抢拍，缩短到半小节，只练休止后的第一个进入点。"
+        ];
+        drillIndex = (drillIndex + 1) % messages.length;
+        drillTip.innerHTML = messages[drillIndex];
+      }
+
+      document.getElementById("roundBtn").addEventListener("click", advanceDrill);
+      document.getElementById("verifyBtn").addEventListener("click", advanceDrill);
+
+      playBtn.addEventListener("click", () => {
+        playing = !playing;
+        playBtn.textContent = playing ? "暂停" : "播放";
+        phone.classList.toggle("is-playing", playing);
+      });
+
+    </script>
+  </body>
+</html>
